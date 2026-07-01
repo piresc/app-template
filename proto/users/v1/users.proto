@@ -1,0 +1,56 @@
+syntax = "proto3";
+package users.v1;
+option go_package = "github.com/piresc/app-template/proto/users/v1;usersv1";
+
+service UsersService {
+  rpc RequestOTP(RequestOTPRequest) returns (RequestOTPResponse);
+  rpc VerifyOTP(VerifyOTPRequest) returns (VerifyOTPResponse);
+  rpc GetUser(GetUserRequest) returns (GetUserResponse);
+  rpc UpdateUser(UpdateUserRequest) returns (UpdateUserResponse);
+}
+
+message RequestOTPRequest {
+  string email = 1;
+}
+
+message RequestOTPResponse {
+  bool sent = 1;
+}
+
+message VerifyOTPRequest {
+  string email = 1;
+  string code = 2;
+}
+
+message VerifyOTPResponse {
+  string token = 1;
+  string user_id = 2;
+  string role = 3;
+}
+
+message GetUserRequest {
+  string user_id = 1;
+}
+
+message User {
+  string id = 1;
+  string email = 2;
+  string name = 3;
+  string role = 4;
+  string created_at = 5;
+  string updated_at = 6;
+}
+
+message GetUserResponse {
+  User user = 1;
+}
+
+message UpdateUserRequest {
+  string user_id = 1;
+  string name = 2;
+  string role = 3;
+}
+
+message UpdateUserResponse {
+  User user = 1;
+}

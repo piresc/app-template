@@ -1,0 +1,29 @@
+app:
+  name: users-service
+  environment: local
+server:
+  port: 9001
+database:
+  host: localhost
+  port: 5433
+  username: postgres
+  password: postgres
+  database: users_db
+  ssl_mode: disable
+redis:
+  host: localhost
+  port: 6380
+jwt:
+  secret: "${JWT_SECRET}"
+  expiration: 3600
+  issuer: app-template
+grpc:
+  server:
+    port: 9001
+    shutdown_timeout: 30s
+    request_timeout: 10s
+logger:
+  level: info
+  format: json
+service:
+  max_items: 100
