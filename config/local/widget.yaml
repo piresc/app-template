@@ -33,3 +33,6 @@ logger:
   format: json
 service:
   max_items: 100
+grpc_clients:
+  users:
+    target: localhost:9001
