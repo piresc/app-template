@@ -1,0 +1,194 @@
+name: app-template
+
+services:
+  # ── Infrastructure ────────────────────────────────────────────────────────
+
+  postgres-gateway:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${GATEWAY_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${GATEWAY_DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${GATEWAY_DB_NAME:-gateway_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-gateway-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${GATEWAY_DB_USER:-postgres} -d ${GATEWAY_DB_NAME:-gateway_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-users:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${USERS_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${USERS_DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${USERS_DB_NAME:-users_db}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres-users-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${USERS_DB_USER:-postgres} -d ${USERS_DB_NAME:-users_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  postgres-widget:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${WIDGET_DB_USER:-postgres}
+      POSTGRES_PASSWORD: ${WIDGET_DB_PASSWORD:-postgres}
+      POSTGRES_DB: ${WIDGET_DB_NAME:-widget_db}
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres-widget-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${WIDGET_DB_USER:-postgres} -d ${WIDGET_DB_NAME:-widget_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis-gateway:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis-users:
+    image: redis:7-alpine
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis-widget:
+    image: redis:7-alpine
+    ports:
+      - "6381:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  nats:
+    image: nats:2-alpine
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    command: ["--jetstream", "--http_port", "8222"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8222/healthz || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  # ── Services ──────────────────────────────────────────────────────────────
+
+  users:
+    build:
+      context: ../..
+      dockerfile: cmd/users/Dockerfile
+    environment:
+      APP_ENV: local
+      DB_HOST: postgres-users
+      DB_PORT: 5432
+      DB_USERNAME: ${USERS_DB_USER:-postgres}
+      DB_PASSWORD: ${USERS_DB_PASSWORD:-postgres}
+      DB_DATABASE: ${USERS_DB_NAME:-users_db}
+      REDIS_HOST: redis-users
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production-at-least-32chars}
+      NATS_URL: nats://nats:4222
+    ports:
+      - "9001:9001"
+    depends_on:
+      postgres-users:
+        condition: service_healthy
+      redis-users:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9001/health/live 2>/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  widget:
+    build:
+      context: ../..
+      dockerfile: cmd/widget/Dockerfile
+    environment:
+      APP_ENV: local
+      DB_HOST: postgres-widget
+      DB_PORT: 5432
+      DB_USERNAME: ${WIDGET_DB_USER:-postgres}
+      DB_PASSWORD: ${WIDGET_DB_PASSWORD:-postgres}
+      DB_DATABASE: ${WIDGET_DB_NAME:-widget_db}
+      REDIS_HOST: redis-widget
+      REDIS_PORT: 6379
+      NATS_URL: nats://nats:4222
+    ports:
+      - "9002:9002"
+    depends_on:
+      postgres-widget:
+        condition: service_healthy
+      redis-widget:
+        condition: service_healthy
+      nats:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:9002/health/live 2>/dev/null || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  gateway:
+    build:
+      context: ../..
+      dockerfile: cmd/gateway/Dockerfile
+    environment:
+      APP_ENV: local
+      DB_HOST: postgres-gateway
+      DB_PORT: 5432
+      DB_USERNAME: ${GATEWAY_DB_USER:-postgres}
+      DB_PASSWORD: ${GATEWAY_DB_PASSWORD:-postgres}
+      DB_DATABASE: ${GATEWAY_DB_NAME:-gateway_db}
+      REDIS_HOST: redis-gateway
+      REDIS_PORT: 6379
+      JWT_SECRET: ${JWT_SECRET:-change-me-in-production-at-least-32chars}
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres-gateway:
+        condition: service_healthy
+      redis-gateway:
+        condition: service_healthy
+      users:
+        condition: service_healthy
+      widget:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health/live || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  postgres-gateway-data:
+  postgres-users-data:
+  postgres-widget-data:
